@@ -14,7 +14,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
       - name: "shellcheck"
-        run: shellcheck scripts/*.sh
+        run: shellcheck scripts/*.sh test/*.sh
+      - name: "Test build config responses"
+        run: bash test/build-config.sh
       - name: "actionlint"
         # actionlint does not know the lockfile's "$/" local-action syntax yet,
         # so that one message is ignored.
