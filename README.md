@@ -5,8 +5,9 @@ to the app's registry, and reports it to ship. Ship deploys only the images
 that the action reports.
 
 The action fetches the registry, the credentials, and the build settings from
-ship on each run. A change to the app's settings in the dashboard takes effect
-on the next run. You do not change the workflow file.
+ship on each run. Changes to the build settings take effect on the next run.
+When you add a tracked branch, merge the workflow update and bring it into
+that branch to enable push builds.
 
 ## Usage
 
@@ -53,10 +54,10 @@ in to the same registry before the action, the action's login replaces it.
 
 ### Check out the default ref
 
-The action builds and tags `github.sha`. On a `pull_request` run, that is
+The action builds `github.sha`. On a `pull_request` run, that is
 GitHub's merge of the PR into its base, so the preview runs what the merge
 will ship. Ship shows the preview as the PR's head commit. Keep the default
-checkout: the action warns when the checkout and the tag differ.
+checkout. The action warns when the checkout differs from `github.sha`.
 
 The `COMMIT_SHA` build argument is also `github.sha`, so on a pull request
 it is a commit that is not in the PR. An app that shows its version can take
@@ -159,6 +160,13 @@ The action has no URL output. Ship writes one comment on the pull request and
 keeps it up to date. The comment lists each app's preview and its URLs, so
 you do not need a comment step of your own.
 
+### Skipped builds
+
+Ship can skip a run when a branch is no longer tracked or a pull request
+has no matching preview. The action succeeds without logging in, building,
+pushing, or reporting an image. To run a later step only after a push, give
+the action `id: ship` and use `if: steps.ship.outputs.image != ''` on that step.
+
 ### Cancelled runs
 
 Ship starts the release when the action asks for the build config, so the
@@ -187,10 +195,11 @@ minutes after the run stops.
 
 | Output | Description |
 | -- | -- |
-| `image` | The pushed image reference, tagged with the commit SHA. |
+| `image` | The pushed image reference. Empty when ship skips the build. |
 
-The commit SHA is `github.sha`. On a `pull_request` run, that is GitHub's
-merge of the PR into its base.
+Ship supplies a tag for each build attempt so a retry can push a new
+image without replacing the previous one. If ship omits the tag, the action
+uses `github.sha`. Use the `image` output for the full reference.
 
 ## Versions
 
@@ -204,8 +213,10 @@ Railpack release that it downloads.
 
 ## Development
 
+Run `bash test/build-config.sh` to test config responses locally.
 `.github/workflows/e2e.yml` runs this checkout of the action against a ship
-environment. Run it against staging before a release tag moves.
+environment. Run it on a tracked branch against staging before a release
+tag moves.
 
 Dependabot updates the pinned actions. It does not update Railpack: change
 the version, the checksums, and the frontend digest in

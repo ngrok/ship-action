@@ -30,6 +30,12 @@ status=$(curl --silent --show-error --retry 3 --retry-connrefused \
 	--data "$request") ||
 	fail "could not reach ngrok ship at ${NGROK_API_URL}"
 
+# The workflow can still run after the app stops tracking a branch.
+if [[ "$status" == "204" ]]; then
+	echo "ngrok ship skipped this revision."
+	exit 0
+fi
+
 if [[ "$status" != "200" ]]; then
 	message=$(jq -r '.error // empty' "$body_file" 2>/dev/null || true)
 	fail "ngrok ship refused the build config request (HTTP ${status})${message:+: ${message}}"
@@ -43,6 +49,9 @@ mask "$password"
 
 image_reference=$(jq -r '.image_reference' "$body_file")
 [[ -n "$image_reference" && "$image_reference" != "null" ]] || fail "ngrok ship returned no image reference"
+
+# Older Ship servers use the commit SHA for every attempt.
+image_tag=$(jq -r '.image_tag // empty' "$body_file")
 
 root=$(jq -r '.build.root // "."' "$body_file")
 if [[ -n "${NGROK_CONTEXT:-}" ]]; then
@@ -60,11 +69,11 @@ fi
 
 head=$(git rev-parse HEAD 2>/dev/null || true)
 if [[ -n "$head" && "$head" != "$NGROK_COMMIT_SHA" ]]; then
-	echo "::warning title=ngrok ship::$(escape_data "the checkout is at ${head}, but the image is tagged as ${NGROK_COMMIT_SHA}. Check out the default ref: actions/checkout with no ref input.")"
+	echo "::warning title=ngrok ship::$(escape_data "the checkout is at ${head}, but GitHub requested ${NGROK_COMMIT_SHA}. Check out the default ref: actions/checkout with no ref input.")"
 fi
 
 output sha "$NGROK_COMMIT_SHA"
-output image "${image_reference}:${NGROK_COMMIT_SHA}"
+output image "${image_reference}:${image_tag:-$NGROK_COMMIT_SHA}"
 output image_reference "$image_reference"
 output provider "$(jq -r '.build.provider' "$body_file")"
 output root "$root"

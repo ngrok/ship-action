@@ -41,6 +41,6 @@ jobs:
         run: |
           test -n "$IMAGE"
           case "$IMAGE" in
-            *":${GITHUB_SHA}") echo "pushed $IMAGE" ;;
-            *) echo "::error::image $IMAGE is not tagged with ${GITHUB_SHA}"; exit 1 ;;
+            *":${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"|*":${GITHUB_SHA}") echo "pushed $IMAGE" ;;
+            *) echo "::error::unexpected image tag for this run: $IMAGE"; exit 1 ;;
           esac
